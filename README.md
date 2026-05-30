@@ -24,6 +24,8 @@ CineMatch helps users find movies they'll love. It analyses a curated library of
 
 > Built as a single, self-contained `index.html`: open it and it just works.
 
+This repository contains **both** the deployed web app **and** a [machine-learning notebook](./ml/movie_recommender.ipynb) that implements and evaluates content-based and collaborative-filtering recommenders.
+
 ## 🚀 Features
 
 - **Smart recommendations** — content-based filtering with cosine similarity; every film links to "More like this" with a live match score.
@@ -52,9 +54,25 @@ similarity(A, B) = (A · B) / (‖A‖ × ‖B‖)
 
 For the personalised feed, every rated film contributes a signed weight (liked films pull similar titles up, disliked ones push them down), and the unrated catalogue is ranked by the aggregate score.
 
+## 🤖 Machine-learning notebook
+
+A complete ML study lives in [`ml/movie_recommender.ipynb`](./ml/movie_recommender.ipynb) — implementing and **evaluating** both major recommender approaches with scikit-learn:
+
+- **Content-based filtering** — TF-IDF vectorisation of film metadata + cosine similarity.
+- **Collaborative filtering** — SVD matrix factorisation over a user–ratings matrix to learn latent taste factors.
+- **Evaluation** — train/test split with RMSE vs. a user-mean baseline, precision@k, and a latent-factor sweep.
+- **Visualisations** — genre & rating distributions, a content-similarity heatmap, and prediction-error plots.
+
+```bash
+cd ml
+pip install -r requirements.txt
+jupyter notebook movie_recommender.ipynb
+```
+
 ## 🛠️ Tech stack
 
-- **HTML5 / CSS3 / vanilla JavaScript** — no frameworks, no bundler.
+- **HTML5 / CSS3 / vanilla JavaScript** — the web app (no frameworks, no bundler).
+- **Python · pandas · scikit-learn · matplotlib / seaborn** — the machine-learning notebook.
 - **TMDB API** — posters and official trailer metadata.
 - **Apple iTunes Search API** — keyless poster fallback.
 - **YouTube embed** — in-app trailer playback.
@@ -87,8 +105,13 @@ To deploy your own copy, push the project to a GitHub repository, then open **Se
 
 ```
 .
-├── index.html        # the entire app (UI + data + recommendation engine)
+├── index.html        # the web app (UI + data + recommendation engine)
 ├── serve.bat         # one-click local server (Windows)
+├── ml/                           # machine-learning project
+│   ├── movie_recommender.ipynb   # TF-IDF content-based + SVD collaborative filtering + evaluation
+│   ├── movies.csv                # 138-film dataset
+│   ├── ratings.csv               # user ratings (collaborative filtering)
+│   └── requirements.txt
 ├── screenshots/      # add your screenshots here
 ├── LICENSE
 └── README.md

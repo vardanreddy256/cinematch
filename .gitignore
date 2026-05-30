@@ -16,3 +16,6 @@ node_modules/
 *.zip
 dist/
 build/
+
+# ML intermediate artifact
+ml/movies.json
