@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CineMatch · AI Movie Recommendations</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&family=Inter:wght@400;500;600&display=swap');
+
+:root{
+  --bg:#07070d;
+  --bg2:#0d0d18;
+  --card:rgba(255,255,255,.045);
+  --card-border:rgba(255,255,255,.09);
+  --text:#f2f3f8;
+  --muted:#9aa0b5;
+  --faint:#6b7088;
+  --accent:#a855f7;
+  --accent2:#ec4899;
+  --accent3:#22d3ee;
+  --gold:#ffd166;
+  --shadow:0 20px 50px -15px rgba(0,0,0,.7);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+  position:relative;
+}
+/* animated ambient background */
+.bg-glow{position:fixed;inset:0;z-index:-2;overflow:hidden;background:
+  radial-gradient(1200px 600px at 80% -10%, rgba(168,85,247,.18), transparent 60%),
+  radial-gradient(1000px 500px at 0% 0%, rgba(34,211,238,.12), transparent 55%),
+  linear-gradient(180deg,#07070d,#0a0a14 40%,#07070d);}
+.blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:.45;z-index:-1;animation:float 18s ease-in-out infinite}
+.blob.a{width:420px;height:420px;background:#7b2ff7;top:-120px;right:-80px}
+.blob.b{width:360px;height:360px;background:#ec4899;bottom:-120px;left:-100px;animation-delay:-6s}
+.blob.c{width:300px;height:300px;background:#22d3ee;top:40%;left:55%;animation-delay:-12s;opacity:.25}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,-30px) scale(1.08)}66%{transform:translate(-30px,25px) scale(.95)}}
+
+h1,h2,h3,.brand,.poster-title{font-family:'Outfit',sans-serif}
+
+/* ---------- Header ---------- */
+header{
+  position:sticky;top:0;z-index:50;
+  backdrop-filter:blur(18px);
+  background:linear-gradient(180deg,rgba(7,7,13,.85),rgba(7,7,13,.4));
+  border-bottom:1px solid var(--card-border);
+}
+.nav{max-width:1280px;margin:0 auto;padding:14px 26px;display:flex;align-items:center;gap:20px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:1.4rem;letter-spacing:-.5px;white-space:nowrap}
+.brand .logo{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 24px -6px rgba(168,85,247,.7);font-size:20px}
+.brand b{background:linear-gradient(120deg,#fff,#d8b4fe);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.search-wrap{flex:1;position:relative;max-width:560px;margin:0 auto}
+.search{width:100%;padding:13px 18px 13px 46px;border-radius:14px;border:1px solid var(--card-border);
+  background:rgba(255,255,255,.05);color:var(--text);font-size:.97rem;outline:none;transition:.25s}
+.search::placeholder{color:var(--muted)}
+.search:focus{border-color:var(--accent);background:rgba(168,85,247,.07);box-shadow:0 0 0 4px rgba(168,85,247,.12)}
+.search-ic{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.suggest{position:absolute;top:54px;left:0;right:0;background:#11121d;border:1px solid var(--card-border);
+  border-radius:14px;overflow:hidden;box-shadow:var(--shadow);max-height:380px;overflow-y:auto;display:none;z-index:60}
+.suggest.show{display:block;animation:fadeUp .2s ease}
+.sg-item{display:flex;gap:12px;align-items:center;padding:10px 14px;cursor:pointer;transition:.15s;border-bottom:1px solid rgba(255,255,255,.04)}
+.sg-item:hover{background:rgba(168,85,247,.13)}
+.sg-thumb{width:34px;height:50px;border-radius:6px;flex-shrink:0;background-size:cover}
+.sg-meta{min-width:0}
+.sg-meta .t{font-weight:600;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg-meta .s{font-size:.78rem;color:var(--muted)}
+.nav-btn{padding:11px 18px;border-radius:13px;border:1px solid var(--card-border);background:rgba(255,255,255,.05);
+  color:var(--text);font-weight:600;font-size:.9rem;cursor:pointer;white-space:nowrap;transition:.2s;display:flex;align-items:center;gap:8px}
+.nav-btn:hover{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;transform:translateY(-1px)}
+
+/* ---------- Hero ---------- */
+.hero{max-width:1280px;margin:0 auto;padding:64px 26px 30px;text-align:center;position:relative}
+.hero .pill{display:inline-flex;align-items:center;gap:8px;padding:7px 16px;border-radius:999px;
+  background:rgba(168,85,247,.13);border:1px solid rgba(168,85,247,.3);color:#e9d5ff;font-size:.82rem;font-weight:600;margin-bottom:22px}
+.hero h1{font-size:clamp(2.4rem,6vw,4.4rem);font-weight:900;line-height:1.04;letter-spacing:-2px;margin-bottom:18px}
+.hero h1 .grad{background:linear-gradient(120deg,#a855f7,#ec4899 50%,#22d3ee);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{color:var(--muted);font-size:clamp(1rem,2vw,1.18rem);max-width:620px;margin:0 auto 30px;line-height:1.6}
+.hero-actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.btn-primary{padding:14px 28px;border-radius:14px;border:none;cursor:pointer;font-weight:700;font-size:1rem;color:#fff;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 14px 34px -10px rgba(168,85,247,.8);transition:.22s;display:flex;align-items:center;gap:9px}
+.btn-primary:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 18px 40px -10px rgba(236,72,153,.85)}
+.btn-ghost{padding:14px 26px;border-radius:14px;border:1px solid var(--card-border);background:rgba(255,255,255,.04);
+  color:var(--text);font-weight:600;font-size:1rem;cursor:pointer;transition:.2s;display:flex;align-items:center;gap:9px}
+.btn-ghost:hover{background:rgba(255,255,255,.09);transform:translateY(-2px)}
+.stats{display:flex;gap:38px;justify-content:center;margin-top:46px;flex-wrap:wrap}
+.stat .n{font-family:'Outfit';font-size:2rem;font-weight:800;background:linear-gradient(120deg,#fff,#c4b5fd);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.stat .l{color:var(--muted);font-size:.82rem;letter-spacing:.5px;text-transform:uppercase}
+
+/* ---------- Sections ---------- */
+.section{max-width:1280px;margin:0 auto;padding:34px 26px}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.sec-head h2{font-size:1.7rem;font-weight:800;letter-spacing:-.5px;display:flex;align-items:center;gap:11px}
+.sec-head .sub{color:var(--muted);font-size:.9rem;margin-top:4px}
+.bar-emoji{font-size:1.4rem}
+
+.chips{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:26px}
+.chip{padding:8px 16px;border-radius:999px;border:1px solid var(--card-border);background:rgba(255,255,255,.04);
+  color:var(--muted);font-size:.86rem;font-weight:600;cursor:pointer;transition:.18s;white-space:nowrap}
+.chip:hover{color:#fff;border-color:var(--accent)}
+.chip.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-color:transparent}
+
+.controls{display:flex;align-items:center;gap:10px}
+.sel{padding:10px 14px;border-radius:12px;border:1px solid var(--card-border);background:#11121d;color:var(--text);font-size:.88rem;cursor:pointer;outline:none}
+
+/* ---------- Grid & cards ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:22px}
+.row{display:flex;gap:18px;overflow-x:auto;padding:6px 2px 16px;scroll-snap-type:x mandatory}
+.row::-webkit-scrollbar{height:8px}
+.row::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:99px}
+.row .card{min-width:172px;width:172px;scroll-snap-align:start}
+
+.card{cursor:pointer;animation:fadeUp .5s ease both}
+.poster{position:relative;aspect-ratio:2/3;border-radius:16px;overflow:hidden;box-shadow:var(--shadow);
+  transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s;border:1px solid rgba(255,255,255,.07)}
+.card:hover .poster{transform:translateY(-8px) scale(1.025);box-shadow:0 30px 60px -18px rgba(168,85,247,.55)}
+.poster .art{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity .55s ease;z-index:0}
+.poster .art.loaded{opacity:1}
+.poster::after{content:"";position:absolute;inset:0;z-index:1;background:
+  linear-gradient(180deg,rgba(0,0,0,.05) 0%,rgba(0,0,0,.12) 40%,rgba(0,0,0,.5) 78%,rgba(0,0,0,.82) 100%);}
+.poster .grain{position:absolute;inset:0;z-index:1;opacity:.5;mix-blend-mode:overlay;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.poster .top{position:absolute;top:0;left:0;right:0;padding:12px 13px;display:flex;justify-content:space-between;align-items:flex-start;z-index:2}
+.tag-genre{font-size:.66rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,.9);
+  background:rgba(0,0,0,.28);backdrop-filter:blur(4px);padding:4px 9px;border-radius:7px}
+.rate-badge{display:flex;align-items:center;gap:4px;background:rgba(0,0,0,.42);backdrop-filter:blur(4px);
+  padding:4px 9px;border-radius:8px;font-weight:800;font-size:.78rem;color:var(--gold)}
+.poster .bottom{position:absolute;bottom:0;left:0;right:0;padding:14px 13px;z-index:2}
+.poster-title{font-weight:800;font-size:1.06rem;line-height:1.12;letter-spacing:-.4px;color:#fff;
+  text-shadow:0 2px 12px rgba(0,0,0,.6);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.poster-year{color:rgba(255,255,255,.72);font-size:.78rem;margin-top:5px;font-weight:600}
+.poster .play{position:absolute;inset:0;display:grid;place-items:center;z-index:3;opacity:0;transition:.25s}
+.card:hover .poster .play{opacity:1}
+.play span{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);
+  border:1px solid rgba(255,255,255,.4);display:grid;place-items:center;font-size:20px;transform:scale(.8);transition:.25s}
+.card:hover .play span{transform:scale(1)}
+.card-meta{padding:10px 3px 0}
+.card-genres{font-size:.76rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-stars{margin-top:6px;display:flex;gap:2px}
+.mini-stars .st{font-size:.85rem;color:#3a3b4d;cursor:pointer;transition:.12s}
+.mini-stars .st.on{color:var(--gold)}
+.mini-stars .st:hover{transform:scale(1.2)}
+
+.match{position:absolute;bottom:0;left:0;right:0;padding:14px 13px;z-index:2}
+.match-bar{font-size:.7rem;font-weight:700;color:#c4b5fd;margin-bottom:4px;letter-spacing:.5px}
+
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty .em{font-size:3rem;margin-bottom:14px}
+
+/* ---------- Modal ---------- */
+.overlay{position:fixed;inset:0;z-index:100;background:rgba(4,4,9,.78);backdrop-filter:blur(8px);
+  display:none;align-items:flex-start;justify-content:center;padding:40px 20px;overflow-y:auto}
+.overlay.show{display:flex;animation:fadeIn .25s ease}
+.modal{width:min(960px,100%);background:linear-gradient(180deg,#13131f,#0c0c15);border:1px solid var(--card-border);
+  border-radius:24px;overflow:hidden;box-shadow:0 40px 100px -20px rgba(0,0,0,.9);animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
+.modal-hero{position:relative;min-height:300px;display:flex;align-items:flex-end;padding:30px;
+  background-size:cover;background-position:center}
+.modal-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,12,21,.2),rgba(12,12,21,.95))}
+.modal-hero .grain{position:absolute;inset:0;opacity:.4;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.modal-hero .info{position:relative;z-index:2}
+.modal-hero h2{font-size:clamp(1.8rem,4vw,2.8rem);font-weight:900;letter-spacing:-1px;line-height:1.05;margin-bottom:12px;max-width:80%}
+.meta-line{display:flex;gap:14px;flex-wrap:wrap;align-items:center;color:#d7d9e6;font-size:.92rem;font-weight:500}
+.meta-line .dot{opacity:.4}
+.meta-line .imdb{display:flex;align-items:center;gap:5px;color:var(--gold);font-weight:800}
+.gpills{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.gpill{font-size:.76rem;font-weight:600;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14)}
+.close{position:absolute;top:18px;right:18px;z-index:5;width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;
+  background:rgba(0,0,0,.5);backdrop-filter:blur(6px);color:#fff;font-size:20px;transition:.2s}
+.close:hover{background:var(--accent2);transform:rotate(90deg)}
+.modal-body{padding:26px 30px 32px}
+.overview{color:#c9ccdb;line-height:1.7;font-size:1rem;margin-bottom:24px}
+.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:18px;margin-bottom:26px}
+.detail-grid .lbl{font-size:.74rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:5px}
+.detail-grid .val{font-weight:600;font-size:.95rem}
+.rate-box{background:rgba(255,255,255,.04);border:1px solid var(--card-border);border-radius:16px;padding:18px 20px;margin-bottom:28px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.rate-box .q{font-weight:700;font-size:1.02rem}
+.rate-box .hint{font-size:.82rem;color:var(--muted);margin-top:3px}
+.big-stars{display:flex;gap:6px}
+.big-stars .st{font-size:1.9rem;color:#3a3b4d;cursor:pointer;transition:.15s}
+.big-stars .st.on{color:var(--gold);text-shadow:0 0 16px rgba(255,209,102,.5)}
+.big-stars .st:hover{transform:scale(1.18)}
+.modal-body h3{font-size:1.2rem;font-weight:800;margin-bottom:16px;display:flex;align-items:center;gap:9px}
+
+/* ---------- Footer ---------- */
+footer{max-width:1280px;margin:40px auto 0;padding:30px 26px 50px;border-top:1px solid var(--card-border);
+  color:var(--muted);font-size:.86rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
+footer b{color:#d8b4fe}
+
+/* toast */
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(120px);z-index:200;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:600;padding:13px 22px;
+  border-radius:14px;box-shadow:0 18px 40px -10px rgba(168,85,247,.7);transition:transform .35s cubic-bezier(.2,.9,.3,1.3)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* TMDB key panel */
+.keypanel{width:min(520px,100%);background:linear-gradient(180deg,#13131f,#0c0c15);border:1px solid var(--card-border);
+  border-radius:22px;padding:32px 30px;position:relative;box-shadow:0 40px 100px -20px rgba(0,0,0,.9);
+  animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
+.keypanel h2{font-size:1.45rem;font-weight:800;margin-bottom:12px}
+.keypanel p{color:var(--muted);line-height:1.6;font-size:.92rem;margin-bottom:16px}
+.keypanel b{color:#d8b4fe}
+.keypanel a{color:#c4b5fd;font-weight:600;text-decoration:none}
+.keypanel a:hover{text-decoration:underline}
+.keypanel input{width:100%;padding:13px 16px;border-radius:12px;border:1px solid var(--card-border);
+  background:rgba(255,255,255,.05);color:var(--text);font-size:.95rem;outline:none}
+.keypanel input:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(168,85,247,.12)}
+.kp-actions{display:flex;gap:10px;margin-top:16px}
+.kp-hint{font-size:.8rem;color:var(--muted);margin-top:18px;margin-bottom:0;line-height:1.55}
+
+/* Watch-trailer button + video player */
+.btn-trailer{margin-top:18px;display:inline-flex;align-items:center;gap:9px;padding:12px 22px;border-radius:13px;
+  border:none;cursor:pointer;font-weight:700;font-size:.95rem;color:#fff;
+  background:linear-gradient(135deg,#ff3d57,#ff7849);box-shadow:0 12px 30px -10px rgba(255,61,87,.7);transition:.2s}
+.btn-trailer:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 16px 38px -10px rgba(255,120,73,.85)}
+.overlay.vid{align-items:center}
+.vidwrap{width:min(980px,100%);position:relative}
+.vidbox{position:relative;padding-top:56.25%;border-radius:18px;overflow:hidden;background:#000;
+  box-shadow:0 40px 100px -20px rgba(0,0,0,.9);border:1px solid var(--card-border)}
+.vidbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.yt-link{display:block;text-align:center;margin-top:14px;color:var(--muted);font-size:.85rem;text-decoration:none}
+.yt-link:hover{color:#fff;text-decoration:underline}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:translateY(20px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+@media(max-width:640px){
+  .nav{flex-wrap:wrap}.search-wrap{order:3;flex-basis:100%;max-width:none}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:15px}
+  .stats{gap:26px}
+}
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+<div class="blob a"></div><div class="blob b"></div><div class="blob c"></div>
+
+<header>
+  <div class="nav">
+    <div class="brand"><span class="logo">🎬</span><span>Cine<b>Match</b></span></div>
+    <div class="search-wrap">
+      <svg class="search-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="search" class="search" placeholder="Search movies, genres, directors…" autocomplete="off"/>
+      <div id="suggest" class="suggest"></div>
+    </div>
+    <button class="nav-btn" onclick="openKey()">🖼️ Posters</button>
+    <button class="nav-btn" onclick="surprise()">🎲 Surprise me</button>
+  </div>
+</header>
+
+<section class="hero">
+  <span class="pill">✨ Content-based AI recommendation engine</span>
+  <h1>Discover your next<br/><span class="grad">favorite movie.</span></h1>
+  <p>CineMatch analyzes genres, cast, directors and themes across a curated library to surface films you'll actually love — powered by cosine-similarity matching.</p>
+  <div class="hero-actions">
+    <button class="btn-primary" onclick="document.getElementById('browse').scrollIntoView()">🍿 Start exploring</button>
+    <button class="btn-ghost" onclick="surprise()">🎲 Surprise me</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="n" id="stat-count">0</div><div class="l">Films</div></div>
+    <div class="stat"><div class="n" id="stat-genres">0</div><div class="l">Genres</div></div>
+    <div class="stat"><div class="n">∞</div><div class="l">Recommendations</div></div>
+  </div>
+</section>
+
+<section class="section" id="foryou-sec" style="display:none">
+  <div class="sec-head"><div><h2><span class="bar-emoji">💜</span> For You</h2><div class="sub">Personalized picks based on the movies you've rated</div></div></div>
+  <div class="row" id="foryou-row"></div>
+</section>
+
+<section class="section" id="browse">
+  <div class="sec-head">
+    <div><h2><span class="bar-emoji">🎞️</span> Browse the Library</h2><div class="sub" id="browse-sub">Tap any poster for details &amp; recommendations</div></div>
+    <div class="controls">
+      <select id="sort" class="sel">
+        <option value="rating">Top rated</option>
+        <option value="year">Newest first</option>
+        <option value="year-old">Oldest first</option>
+        <option value="title">A → Z</option>
+      </select>
+    </div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<footer>
+  <div>🎬 <b>CineMatch</b> — built with content-based filtering &amp; cosine similarity.</div>
+  <div>Rate movies to unlock personalized picks · No data leaves your browser.</div>
+</footer>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal"></div>
+</div>
+
+<div class="overlay" id="keyOverlay" onclick="if(event.target===this)closeKey()">
+  <div class="keypanel">
+    <button class="close" onclick="closeKey()">✕</button>
+    <h2>🖼️ Load real movie posters</h2>
+    <p>Paste a free <b>TMDB</b> API key and every film gets its real poster instantly — this works even when you open the page directly as a file. Grab one in ~2 minutes at <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org</a> (free account → Settings → API → copy the <b>API Key (v3 auth)</b>).</p>
+    <input id="keyInput" placeholder="Paste your TMDB API key (v3)" autocomplete="off" spellcheck="false"/>
+    <div class="kp-actions">
+      <button class="btn-primary" onclick="saveKey()">Save &amp; load posters</button>
+      <button class="btn-ghost" onclick="closeKey()">Cancel</button>
+    </div>
+    <p class="kp-hint">No key needed if you serve the app over http(s) — your AWS S3 deploy, or run <b>serve.bat</b> in this folder — then posters load automatically from Apple iTunes. Opened as a <b>file://</b> page, browsers block those requests, so you'll see the styled art instead.</p>
+  </div>
+</div>
+
+<div class="overlay vid" id="videoOverlay" onclick="if(event.target===this)closeVideo()">
+  <div class="vidwrap">
+    <button class="close" onclick="closeVideo()">✕</button>
+    <div class="vidbox"><iframe id="videoFrame" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>
+    <a id="ytLink" class="yt-link" target="_blank" rel="noopener">Trouble playing? Watch on YouTube ↗</a>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   CineMatch — content-based movie recommendation engine
+   ============================================================ */
+const MOVIES = [
+ {t:"The Shawshank Redemption",y:1994,g:["Drama"],dir:"Frank Darabont",cast:["Tim Robbins","Morgan Freeman"],tags:["prison","friendship","hope","redemption","injustice"],r:9.3,rt:142,o:"Two imprisoned men bond over years, finding solace and eventual redemption through acts of common decency."},
+ {t:"The Godfather",y:1972,g:["Crime","Drama"],dir:"Francis Ford Coppola",cast:["Marlon Brando","Al Pacino"],tags:["mafia","family","power","crime","legacy"],r:9.2,rt:175,o:"The aging patriarch of an organized-crime dynasty transfers control of his empire to his reluctant son."},
+ {t:"The Dark Knight",y:2008,g:["Action","Crime","Drama"],dir:"Christopher Nolan",cast:["Christian Bale","Heath Ledger"],tags:["superhero","batman","joker","vigilante","chaos"],r:9.0,rt:152,o:"Batman faces the Joker, a criminal mastermind who plunges Gotham into anarchy."},
+ {t:"The Godfather Part II",y:1974,g:["Crime","Drama"],dir:"Francis Ford Coppola",cast:["Al Pacino","Robert De Niro"],tags:["mafia","family","power","crime","rise"],r:9.0,rt:202,o:"The early life of Vito Corleone is intercut with his son Michael's expansion of the family empire."},
+ {t:"12 Angry Men",y:1957,g:["Drama"],dir:"Sidney Lumet",cast:["Henry Fonda","Lee J. Cobb"],tags:["courtroom","justice","jury","morality"],r:9.0,rt:96,o:"A lone juror fights to give a defendant a fair deliberation against eleven who want to convict."},
+ {t:"Schindler's List",y:1993,g:["Drama","War","Biography"],dir:"Steven Spielberg",cast:["Liam Neeson","Ralph Fiennes"],tags:["holocaust","war","history","survival","redemption"],r:9.0,rt:195,o:"A German industrialist saves over a thousand Jewish refugees during the Holocaust."},
+ {t:"Pulp Fiction",y:1994,g:["Crime","Drama"],dir:"Quentin Tarantino",cast:["John Travolta","Uma Thurman","Samuel L. Jackson"],tags:["nonlinear","hitman","dark comedy","crime"],r:8.9,rt:154,o:"The intertwined tales of two hitmen, a boxer and a gangster's wife collide in Los Angeles."},
+ {t:"The Lord of the Rings: The Return of the King",y:2003,g:["Adventure","Fantasy"],dir:"Peter Jackson",cast:["Elijah Wood","Viggo Mortensen"],tags:["epic","quest","ring","battle","middle earth"],r:9.0,rt:201,o:"Gandalf and Aragorn lead the final stand as Frodo nears Mount Doom with the One Ring."},
+ {t:"The Good, the Bad and the Ugly",y:1966,g:["Western"],dir:"Sergio Leone",cast:["Clint Eastwood","Lee Van Cleef"],tags:["western","bounty","civil war","gold","standoff"],r:8.8,rt:178,o:"Three gunslingers compete to find buried Confederate gold amid the Civil War."},
+ {t:"Forrest Gump",y:1994,g:["Drama","Romance"],dir:"Robert Zemeckis",cast:["Tom Hanks","Robin Wright"],tags:["life","history","love","destiny"],r:8.8,rt:142,o:"A kind-hearted man with a low IQ unwittingly influences decades of American history."},
+ {t:"Fight Club",y:1999,g:["Drama","Thriller"],dir:"David Fincher",cast:["Brad Pitt","Edward Norton"],tags:["identity","anarchy","twist","masculinity"],r:8.8,rt:139,o:"An insomniac office worker and a soap maker form an underground fight club that spirals out of control."},
+ {t:"Inception",y:2010,g:["Sci-Fi","Action","Thriller"],dir:"Christopher Nolan",cast:["Leonardo DiCaprio","Joseph Gordon-Levitt"],tags:["dreams","heist","mind","time","reality"],r:8.8,rt:148,o:"A thief who steals secrets through dream-sharing is tasked with planting an idea in a target's mind."},
+ {t:"The Lord of the Rings: The Fellowship of the Ring",y:2001,g:["Adventure","Fantasy"],dir:"Peter Jackson",cast:["Elijah Wood","Ian McKellen"],tags:["epic","quest","ring","middle earth","journey"],r:8.8,rt:178,o:"A hobbit inherits a powerful ring and sets out to destroy it with a fellowship of companions."},
+ {t:"The Matrix",y:1999,g:["Sci-Fi","Action"],dir:"The Wachowskis",cast:["Keanu Reeves","Laurence Fishburne"],tags:["simulation","dystopia","ai","kung fu","chosen one"],r:8.7,rt:136,o:"A hacker discovers reality is a simulation and joins a rebellion against the machines."},
+ {t:"Goodfellas",y:1990,g:["Crime","Drama","Biography"],dir:"Martin Scorsese",cast:["Robert De Niro","Ray Liotta","Joe Pesci"],tags:["mafia","gangster","rise and fall","crime"],r:8.7,rt:145,o:"The decades-long rise and fall of a mob associate in the Lucchese crime family."},
+ {t:"One Flew Over the Cuckoo's Nest",y:1975,g:["Drama"],dir:"Milos Forman",cast:["Jack Nicholson","Louise Fletcher"],tags:["mental hospital","rebellion","freedom","authority"],r:8.7,rt:133,o:"A rebellious patient incites the inmates of a mental institution to defy their oppressive head nurse."},
+ {t:"Se7en",y:1995,g:["Crime","Thriller","Mystery"],dir:"David Fincher",cast:["Brad Pitt","Morgan Freeman"],tags:["serial killer","detective","dark","investigation"],r:8.6,rt:127,o:"Two detectives hunt a killer staging murders around the seven deadly sins."},
+ {t:"Seven Samurai",y:1954,g:["Action","Drama"],dir:"Akira Kurosawa",cast:["Toshiro Mifune","Takashi Shimura"],tags:["samurai","village","battle","honor"],r:8.6,rt:207,o:"A poor village hires seven masterless samurai to defend it from marauding bandits."},
+ {t:"Interstellar",y:2014,g:["Sci-Fi","Adventure","Drama"],dir:"Christopher Nolan",cast:["Matthew McConaughey","Anne Hathaway"],tags:["space","time","wormhole","survival","love"],r:8.7,rt:169,o:"Explorers travel through a wormhole in search of a new home as Earth dies."},
+ {t:"The Silence of the Lambs",y:1991,g:["Crime","Thriller","Horror"],dir:"Jonathan Demme",cast:["Jodie Foster","Anthony Hopkins"],tags:["serial killer","fbi","psychological","cannibal"],r:8.6,rt:118,o:"A young FBI cadet seeks the help of an imprisoned cannibal to catch another serial killer."},
+ {t:"Saving Private Ryan",y:1998,g:["War","Drama"],dir:"Steven Spielberg",cast:["Tom Hanks","Matt Damon"],tags:["war","wwii","rescue","brotherhood"],r:8.6,rt:169,o:"After the Normandy landings, a squad ventures behind enemy lines to retrieve a paratrooper."},
+ {t:"City of God",y:2002,g:["Crime","Drama"],dir:"Fernando Meirelles",cast:["Alexandre Rodrigues","Leandro Firmino"],tags:["gang","brazil","coming of age","violence"],r:8.6,rt:130,o:"Two boys take divergent paths in a violent Rio de Janeiro favela over two decades."},
+ {t:"The Green Mile",y:1999,g:["Crime","Drama","Fantasy"],dir:"Frank Darabont",cast:["Tom Hanks","Michael Clarke Duncan"],tags:["prison","supernatural","death row","miracle"],r:8.6,rt:189,o:"Death-row guards encounter a gentle giant with an inexplicable healing gift."},
+ {t:"Life Is Beautiful",y:1997,g:["Comedy","Drama","War"],dir:"Roberto Benigni",cast:["Roberto Benigni","Nicoletta Braschi"],tags:["holocaust","father son","war","sacrifice"],r:8.6,rt:116,o:"A father uses humor and imagination to shield his son from the horrors of a concentration camp."},
+ {t:"Star Wars: The Empire Strikes Back",y:1980,g:["Sci-Fi","Action","Adventure"],dir:"Irvin Kershner",cast:["Mark Hamill","Harrison Ford"],tags:["space","jedi","rebellion","the force"],r:8.7,rt:124,o:"The Rebels are pursued by the Empire as Luke trains with Yoda and confronts a dark truth."},
+ {t:"Spirited Away",y:2001,g:["Animation","Adventure","Fantasy"],dir:"Hayao Miyazaki",cast:["Rumi Hiiragi","Miyu Irino"],tags:["spirits","magic","coming of age","japan"],r:8.6,rt:125,o:"A girl wanders into a spirit world and must work to free her parents and find her way home."},
+ {t:"The Departed",y:2006,g:["Crime","Thriller","Drama"],dir:"Martin Scorsese",cast:["Leonardo DiCaprio","Matt Damon","Jack Nicholson"],tags:["undercover","mob","police","betrayal"],r:8.5,rt:151,o:"An undercover cop and a mole in the police race to identify each other amid a Boston crime war."},
+ {t:"Gladiator",y:2000,g:["Action","Adventure","Drama"],dir:"Ridley Scott",cast:["Russell Crowe","Joaquin Phoenix"],tags:["rome","revenge","arena","betrayal"],r:8.5,rt:155,o:"A betrayed Roman general rises through the gladiatorial arena to avenge his murdered family."},
+ {t:"The Prestige",y:2006,g:["Drama","Mystery","Sci-Fi"],dir:"Christopher Nolan",cast:["Hugh Jackman","Christian Bale"],tags:["magicians","rivalry","twist","obsession"],r:8.5,rt:130,o:"Two rival magicians engage in an escalating, destructive battle to create the ultimate illusion."},
+ {t:"Whiplash",y:2014,g:["Drama","Music"],dir:"Damien Chazelle",cast:["Miles Teller","J.K. Simmons"],tags:["music","drums","mentor","obsession","ambition"],r:8.5,rt:106,o:"A young drummer is pushed to his breaking point by a ruthless conservatory instructor."},
+ {t:"The Lion King",y:1994,g:["Animation","Adventure","Drama"],dir:"Roger Allers",cast:["Matthew Broderick","James Earl Jones"],tags:["lion","coming of age","family","destiny"],r:8.5,rt:88,o:"A young lion prince flees his kingdom after his father's death, only to reclaim his rightful place."},
+ {t:"Back to the Future",y:1985,g:["Sci-Fi","Adventure","Comedy"],dir:"Robert Zemeckis",cast:["Michael J. Fox","Christopher Lloyd"],tags:["time travel","80s","delorean","teenager"],r:8.5,rt:116,o:"A teenager is accidentally sent thirty years into the past in a time-traveling DeLorean."},
+ {t:"Terminator 2: Judgment Day",y:1991,g:["Action","Sci-Fi"],dir:"James Cameron",cast:["Arnold Schwarzenegger","Linda Hamilton"],tags:["robot","time travel","ai","chase"],r:8.6,rt:137,o:"A reprogrammed cyborg protects a boy who will lead humanity against the machines."},
+ {t:"The Pianist",y:2002,g:["Drama","War","Biography"],dir:"Roman Polanski",cast:["Adrien Brody","Thomas Kretschmann"],tags:["holocaust","survival","music","war"],r:8.5,rt:150,o:"A Polish-Jewish pianist struggles to survive the Nazi occupation of Warsaw."},
+ {t:"Parasite",y:2019,g:["Thriller","Drama","Comedy"],dir:"Bong Joon-ho",cast:["Song Kang-ho","Choi Woo-shik"],tags:["class","dark comedy","korea","twist","wealth"],r:8.6,rt:132,o:"A poor family schemes to infiltrate a wealthy household, with explosive consequences."},
+ {t:"Alien",y:1979,g:["Horror","Sci-Fi"],dir:"Ridley Scott",cast:["Sigourney Weaver","Tom Skerritt"],tags:["space","alien","survival","monster"],r:8.5,rt:117,o:"The crew of a space freighter is hunted by a deadly extraterrestrial organism."},
+ {t:"Coco",y:2017,g:["Animation","Adventure","Family"],dir:"Lee Unkrich",cast:["Anthony Gonzalez","Gael García Bernal"],tags:["music","family","mexico","afterlife"],r:8.4,rt:105,o:"A boy who dreams of music journeys into the Land of the Dead to uncover his family's history."},
+ {t:"Avengers: Endgame",y:2019,g:["Action","Adventure","Sci-Fi"],dir:"Anthony & Joe Russo",cast:["Robert Downey Jr.","Chris Evans"],tags:["superhero","marvel","team","time travel"],r:8.4,rt:181,o:"The remaining Avengers attempt one final gambit to undo Thanos's devastation."},
+ {t:"Joker",y:2019,g:["Crime","Drama","Thriller"],dir:"Todd Phillips",cast:["Joaquin Phoenix","Robert De Niro"],tags:["villain","mental health","gotham","origin"],r:8.4,rt:122,o:"A failed comedian's descent into madness gives rise to Gotham's most infamous villain."},
+ {t:"Django Unchained",y:2012,g:["Western","Drama"],dir:"Quentin Tarantino",cast:["Jamie Foxx","Christoph Waltz","Leonardo DiCaprio"],tags:["slavery","revenge","bounty","freedom"],r:8.4,rt:165,o:"A freed slave teams with a bounty hunter to rescue his wife from a brutal plantation owner."},
+ {t:"WALL·E",y:2008,g:["Animation","Adventure","Family"],dir:"Andrew Stanton",cast:["Ben Burtt","Elissa Knight"],tags:["robot","space","environment","love"],r:8.4,rt:98,o:"A waste-collecting robot embarks on a space journey that decides the fate of humanity."},
+ {t:"The Shining",y:1980,g:["Horror","Drama"],dir:"Stanley Kubrick",cast:["Jack Nicholson","Shelley Duvall"],tags:["haunted hotel","madness","isolation","supernatural"],r:8.4,rt:146,o:"A writer's sanity unravels as malevolent forces stalk his family in an isolated winter hotel."},
+ {t:"2001: A Space Odyssey",y:1968,g:["Sci-Fi","Adventure"],dir:"Stanley Kubrick",cast:["Keir Dullea","Gary Lockwood"],tags:["space","ai","evolution","monolith"],r:8.3,rt:149,o:"A voyage to Jupiter with the sentient computer HAL becomes a journey beyond human comprehension."},
+ {t:"Casino Royale",y:2006,g:["Action","Adventure","Thriller"],dir:"Martin Campbell",cast:["Daniel Craig","Eva Green"],tags:["spy","bond","poker","espionage"],r:8.0,rt:144,o:"James Bond earns his license to kill and faces a banker to terrorists in a high-stakes poker game."},
+ {t:"Eternal Sunshine of the Spotless Mind",y:2004,g:["Sci-Fi","Drama","Romance"],dir:"Michel Gondry",cast:["Jim Carrey","Kate Winslet"],tags:["memory","love","breakup","mind"],r:8.3,rt:108,o:"A couple undergo a procedure to erase each other from their memories after a painful breakup."},
+ {t:"Toy Story",y:1995,g:["Animation","Adventure","Comedy"],dir:"John Lasseter",cast:["Tom Hanks","Tim Allen"],tags:["toys","friendship","family","jealousy"],r:8.3,rt:81,o:"A cowboy toy is threatened by a flashy spaceman as a boy's favorite plaything."},
+ {t:"The Lord of the Rings: The Two Towers",y:2002,g:["Adventure","Fantasy"],dir:"Peter Jackson",cast:["Elijah Wood","Ian McKellen"],tags:["epic","quest","battle","middle earth"],r:8.8,rt:179,o:"The fellowship splinters as the war for Middle-earth intensifies and Frodo presses toward Mordor."},
+ {t:"Jurassic Park",y:1993,g:["Adventure","Sci-Fi","Thriller"],dir:"Steven Spielberg",cast:["Sam Neill","Laura Dern"],tags:["dinosaurs","theme park","survival","science"],r:8.2,rt:127,o:"Cloned dinosaurs break loose in a theme park, turning a preview tour into a fight for survival."},
+ {t:"Heat",y:1995,g:["Crime","Action","Drama"],dir:"Michael Mann",cast:["Al Pacino","Robert De Niro"],tags:["heist","cops","robbers","obsession"],r:8.3,rt:170,o:"A relentless detective and a master thief find their lives mirroring each other across the law."},
+ {t:"The Truman Show",y:1998,g:["Comedy","Drama","Sci-Fi"],dir:"Peter Weir",cast:["Jim Carrey","Ed Harris"],tags:["reality tv","identity","simulation","freedom"],r:8.2,rt:103,o:"A man slowly realizes his entire life is a televised reality show broadcast to the world."},
+ {t:"Blade Runner",y:1982,g:["Sci-Fi","Thriller"],dir:"Ridley Scott",cast:["Harrison Ford","Rutger Hauer"],tags:["dystopia","replicants","noir","identity"],r:8.1,rt:117,o:"A blade runner hunts rogue bioengineered replicants in a rain-soaked future Los Angeles."},
+ {t:"Blade Runner 2049",y:2017,g:["Sci-Fi","Drama"],dir:"Denis Villeneuve",cast:["Ryan Gosling","Harrison Ford"],tags:["dystopia","replicants","noir","memory"],r:8.0,rt:164,o:"A young blade runner unearths a secret that could plunge society into chaos."},
+ {t:"Mad Max: Fury Road",y:2015,g:["Action","Adventure","Sci-Fi"],dir:"George Miller",cast:["Tom Hardy","Charlize Theron"],tags:["post-apocalyptic","chase","desert","survival"],r:8.1,rt:120,o:"In a desert wasteland, a drifter and a rebel commander flee a tyrant across a relentless war road."},
+ {t:"The Avengers",y:2012,g:["Action","Adventure","Sci-Fi"],dir:"Joss Whedon",cast:["Robert Downey Jr.","Chris Evans"],tags:["superhero","marvel","team","invasion"],r:8.0,rt:143,o:"Earth's mightiest heroes must learn to fight as a team to stop an alien invasion."},
+ {t:"Spider-Man: Into the Spider-Verse",y:2018,g:["Animation","Action","Adventure"],dir:"Bob Persichetti",cast:["Shameik Moore","Jake Johnson"],tags:["multiverse","superhero","spiderman","coming of age"],r:8.4,rt:117,o:"A Brooklyn teen joins spider-heroes from parallel dimensions to save the multiverse."},
+ {t:"Guardians of the Galaxy",y:2014,g:["Action","Adventure","Comedy"],dir:"James Gunn",cast:["Chris Pratt","Zoe Saldana"],tags:["space","superhero","marvel","team","misfits"],r:8.0,rt:121,o:"A band of intergalactic misfits unite to stop a fanatic from destroying the galaxy."},
+ {t:"Inglourious Basterds",y:2009,g:["War","Drama","Adventure"],dir:"Quentin Tarantino",cast:["Brad Pitt","Christoph Waltz"],tags:["wwii","revenge","nazis","plot"],r:8.3,rt:153,o:"In Nazi-occupied France, two plots to assassinate the Third Reich's leadership converge."},
+ {t:"The Wolf of Wall Street",y:2013,g:["Crime","Drama","Biography"],dir:"Martin Scorsese",cast:["Leonardo DiCaprio","Jonah Hill"],tags:["greed","finance","excess","fraud"],r:8.2,rt:180,o:"A stockbroker's rise to obscene wealth and decadence ends in spectacular corruption."},
+ {t:"Dune",y:2021,g:["Sci-Fi","Adventure","Action"],dir:"Denis Villeneuve",cast:["Timothée Chalamet","Rebecca Ferguson"],tags:["space","desert","politics","chosen one","prophecy"],r:8.0,rt:155,o:"A gifted heir must travel to a deadly desert planet to secure his family's future and a vital resource."},
+ {t:"Oppenheimer",y:2023,g:["Drama","Biography","History"],dir:"Christopher Nolan",cast:["Cillian Murphy","Emily Blunt"],tags:["atomic bomb","science","war","morality"],r:8.3,rt:180,o:"The story of the physicist who led the development of the atomic bomb and lived with its legacy."},
+ {t:"Get Out",y:2017,g:["Horror","Mystery","Thriller"],dir:"Jordan Peele",cast:["Daniel Kaluuya","Allison Williams"],tags:["race","psychological","twist","social"],r:7.7,rt:104,o:"A young man uncovers a disturbing secret when he visits his girlfriend's family estate."},
+ {t:"La La Land",y:2016,g:["Music","Comedy","Drama","Romance"],dir:"Damien Chazelle",cast:["Ryan Gosling","Emma Stone"],tags:["music","love","dreams","jazz","ambition"],r:8.0,rt:128,o:"A jazz musician and an aspiring actress fall in love while chasing their dreams in Los Angeles."},
+ {t:"The Grand Budapest Hotel",y:2014,g:["Comedy","Adventure","Crime"],dir:"Wes Anderson",cast:["Ralph Fiennes","Tony Revolori"],tags:["quirky","hotel","caper","heist"],r:8.1,rt:99,o:"A legendary concierge and his protégé become embroiled in the theft of a priceless painting."},
+ {t:"No Country for Old Men",y:2007,g:["Crime","Drama","Thriller"],dir:"Coen Brothers",cast:["Javier Bardem","Josh Brolin"],tags:["chase","money","killer","fate"],r:8.2,rt:122,o:"A hunter's discovery of drug-deal cash unleashes a relentless, philosophical killer."},
+ {t:"There Will Be Blood",y:2007,g:["Drama"],dir:"Paul Thomas Anderson",cast:["Daniel Day-Lewis","Paul Dano"],tags:["oil","greed","ambition","power"],r:8.2,rt:158,o:"A ruthless oilman builds an empire while his humanity erodes in early-1900s California."},
+ {t:"Memento",y:2000,g:["Mystery","Thriller"],dir:"Christopher Nolan",cast:["Guy Pearce","Carrie-Anne Moss"],tags:["memory","revenge","nonlinear","twist"],r:8.4,rt:113,o:"A man with no short-term memory hunts his wife's killer using notes and tattoos."},
+ {t:"Reservoir Dogs",y:1992,g:["Crime","Thriller"],dir:"Quentin Tarantino",cast:["Harvey Keitel","Tim Roth"],tags:["heist","gang","betrayal","standoff"],r:8.3,rt:99,o:"After a jewelry heist goes wrong, the surviving criminals suspect one of them is an informant."},
+ {t:"Up",y:2009,g:["Animation","Adventure","Comedy"],dir:"Pete Docter",cast:["Ed Asner","Jordan Nagai"],tags:["balloons","adventure","friendship","grief"],r:8.3,rt:96,o:"An elderly widower flies his house to South America and gains an unexpected young stowaway."},
+ {t:"Finding Nemo",y:2003,g:["Animation","Adventure","Comedy"],dir:"Andrew Stanton",cast:["Albert Brooks","Ellen DeGeneres"],tags:["ocean","father son","journey","family"],r:8.2,rt:100,o:"A timid clownfish crosses the ocean to rescue his captured son."},
+ {t:"The Incredibles",y:2004,g:["Animation","Action","Adventure"],dir:"Brad Bird",cast:["Craig T. Nelson","Holly Hunter"],tags:["superhero","family","secret identity"],r:8.0,rt:115,o:"A family of undercover superheroes is forced back into action to save the world."},
+ {t:"Ratatouille",y:2007,g:["Animation","Comedy","Family"],dir:"Brad Bird",cast:["Patton Oswalt","Lou Romano"],tags:["cooking","paris","dreams","rat"],r:8.1,rt:111,o:"A rat with a refined palate teams with a clumsy kitchen boy to become a great Parisian chef."},
+ {t:"Inside Out",y:2015,g:["Animation","Adventure","Comedy"],dir:"Pete Docter",cast:["Amy Poehler","Phyllis Smith"],tags:["emotions","coming of age","mind","family"],r:8.1,rt:95,o:"The five emotions inside a young girl's mind struggle to guide her through a difficult move."},
+ {t:"Your Name",y:2016,g:["Animation","Drama","Fantasy"],dir:"Makoto Shinkai",cast:["Ryunosuke Kamiki","Mone Kamishiraishi"],tags:["body swap","love","time","japan"],r:8.4,rt:106,o:"Two teenagers mysteriously swap bodies and form a bond that transcends time and distance."},
+ {t:"Princess Mononoke",y:1997,g:["Animation","Adventure","Fantasy"],dir:"Hayao Miyazaki",cast:["Yoji Matsuda","Yuriko Ishida"],tags:["nature","spirits","war","environment"],r:8.4,rt:134,o:"A cursed prince is caught in a war between forest gods and the humans consuming their land."},
+ {t:"Howl's Moving Castle",y:2004,g:["Animation","Adventure","Fantasy"],dir:"Hayao Miyazaki",cast:["Chieko Baisho","Takuya Kimura"],tags:["magic","war","curse","love"],r:8.2,rt:119,o:"A young woman cursed with old age takes refuge in the moving castle of a temperamental wizard."},
+ {t:"Gone Girl",y:2014,g:["Mystery","Thriller","Drama"],dir:"David Fincher",cast:["Ben Affleck","Rosamund Pike"],tags:["marriage","missing","twist","media"],r:8.1,rt:149,o:"A man becomes the prime suspect when his wife disappears on their anniversary."},
+ {t:"Prisoners",y:2013,g:["Crime","Mystery","Thriller"],dir:"Denis Villeneuve",cast:["Hugh Jackman","Jake Gyllenhaal"],tags:["abduction","investigation","morality","desperation"],r:8.2,rt:153,o:"A father takes matters into his own hands when police fail to find his abducted daughter."},
+ {t:"Shutter Island",y:2010,g:["Mystery","Thriller"],dir:"Martin Scorsese",cast:["Leonardo DiCaprio","Mark Ruffalo"],tags:["asylum","investigation","twist","psychological"],r:8.2,rt:138,o:"A U.S. Marshal investigates a disappearance at a remote island psychiatric facility."},
+ {t:"The Sixth Sense",y:1999,g:["Drama","Mystery","Thriller"],dir:"M. Night Shyamalan",cast:["Bruce Willis","Haley Joel Osment"],tags:["ghosts","twist","child","supernatural"],r:8.2,rt:107,o:"A child psychologist treats a boy who claims he can see and speak with the dead."},
+ {t:"A Beautiful Mind",y:2001,g:["Drama","Biography"],dir:"Ron Howard",cast:["Russell Crowe","Jennifer Connelly"],tags:["genius","math","mental health","perseverance"],r:8.2,rt:135,o:"A brilliant mathematician battles schizophrenia while pursuing groundbreaking work."},
+ {t:"The Usual Suspects",y:1995,g:["Crime","Mystery","Thriller"],dir:"Bryan Singer",cast:["Kevin Spacey","Gabriel Byrne"],tags:["heist","twist","con","crime"],r:8.5,rt:106,o:"A con man recounts how a mythic crime lord assembled five criminals for a deadly job."},
+ {t:"Amélie",y:2001,g:["Comedy","Romance"],dir:"Jean-Pierre Jeunet",cast:["Audrey Tautou","Mathieu Kassovitz"],tags:["paris","whimsy","love","kindness"],r:8.3,rt:122,o:"A shy Parisian waitress secretly orchestrates happiness for those around her."},
+ {t:"Slumdog Millionaire",y:2008,g:["Drama","Romance"],dir:"Danny Boyle",cast:["Dev Patel","Freida Pinto"],tags:["india","poverty","love","game show"],r:8.0,rt:120,o:"A slum teen's life experiences help him win a fortune on a TV quiz show — and find his love."},
+ {t:"Gravity",y:2013,g:["Sci-Fi","Thriller","Drama"],dir:"Alfonso Cuarón",cast:["Sandra Bullock","George Clooney"],tags:["space","survival","disaster","isolation"],r:7.7,rt:91,o:"Two astronauts fight to survive after debris destroys their shuttle, leaving them adrift in orbit."},
+ {t:"Arrival",y:2016,g:["Sci-Fi","Drama","Mystery"],dir:"Denis Villeneuve",cast:["Amy Adams","Jeremy Renner"],tags:["aliens","language","time","first contact"],r:7.9,rt:116,o:"A linguist races to decipher an alien language before global tensions erupt into war."},
+ {t:"Ex Machina",y:2014,g:["Sci-Fi","Thriller","Drama"],dir:"Alex Garland",cast:["Alicia Vikander","Domhnall Gleeson"],tags:["ai","robot","turing","manipulation"],r:7.7,rt:108,o:"A programmer is invited to administer a Turing test on a strikingly human-like AI."},
+ {t:"Her",y:2013,g:["Sci-Fi","Drama","Romance"],dir:"Spike Jonze",cast:["Joaquin Phoenix","Scarlett Johansson"],tags:["ai","love","loneliness","technology"],r:8.0,rt:126,o:"A lonely writer develops an unlikely relationship with an intelligent operating system."},
+ {t:"The Social Network",y:2010,g:["Drama","Biography"],dir:"David Fincher",cast:["Jesse Eisenberg","Andrew Garfield"],tags:["facebook","tech","betrayal","ambition"],r:7.8,rt:120,o:"The contentious founding of Facebook and the lawsuits that followed its meteoric rise."},
+ {t:"Black Swan",y:2010,g:["Drama","Thriller"],dir:"Darren Aronofsky",cast:["Natalie Portman","Mila Kunis"],tags:["ballet","obsession","psychological","perfection"],r:8.0,rt:108,o:"A dedicated ballerina's grip on reality frays as she pursues the perfect performance."},
+ {t:"Requiem for a Dream",y:2000,g:["Drama"],dir:"Darren Aronofsky",cast:["Ellen Burstyn","Jared Leto"],tags:["addiction","downfall","dreams","despair"],r:8.3,rt:102,o:"Four people chasing their dreams spiral into the depths of drug addiction."},
+ {t:"American Beauty",y:1999,g:["Drama"],dir:"Sam Mendes",cast:["Kevin Spacey","Annette Bening"],tags:["suburbia","midlife","family","desire"],r:8.3,rt:122,o:"A frustrated suburban father has a midlife awakening that upends his family's facade."},
+ {t:"Donnie Darko",y:2001,g:["Sci-Fi","Drama","Mystery"],dir:"Richard Kelly",cast:["Jake Gyllenhaal","Jena Malone"],tags:["time travel","psychological","cult","destiny"],r:8.0,rt:113,o:"A troubled teen is haunted by visions of a sinister rabbit foretelling the end of the world."},
+ {t:"Children of Men",y:2006,g:["Sci-Fi","Thriller","Drama"],dir:"Alfonso Cuarón",cast:["Clive Owen","Julianne Moore"],tags:["dystopia","infertility","survival","hope"],r:7.9,rt:109,o:"In a future without births, a disillusioned man must protect the world's only pregnant woman."},
+ {t:"Snatch",y:2000,g:["Comedy","Crime"],dir:"Guy Ritchie",cast:["Jason Statham","Brad Pitt"],tags:["heist","boxing","gangster","diamond"],r:8.2,rt:104,o:"Unlicensed boxing, a stolen diamond and a cast of crooks collide in London's underworld."},
+ {t:"The Big Lebowski",y:1998,g:["Comedy","Crime"],dir:"Coen Brothers",cast:["Jeff Bridges","John Goodman"],tags:["quirky","mistaken identity","bowling","slacker"],r:8.1,rt:117,o:"A laid-back slacker is dragged into a kidnapping plot after a case of mistaken identity."},
+ {t:"Drive",y:2011,g:["Crime","Drama","Thriller"],dir:"Nicolas Winding Refn",cast:["Ryan Gosling","Carey Mulligan"],tags:["getaway driver","neon","noir","violence"],r:7.8,rt:100,o:"A stoic Hollywood stunt driver moonlights as a getaway wheelman and falls for his neighbor."},
+ {t:"Logan",y:2017,g:["Action","Drama","Sci-Fi"],dir:"James Mangold",cast:["Hugh Jackman","Patrick Stewart"],tags:["superhero","wolverine","road trip","aging"],r:8.1,rt:137,o:"An aging, weary Wolverine protects a young mutant on a brutal cross-country journey."},
+ {t:"The Martian",y:2015,g:["Sci-Fi","Adventure","Comedy"],dir:"Ridley Scott",cast:["Matt Damon","Jessica Chastain"],tags:["mars","survival","science","rescue"],r:8.0,rt:144,o:"Stranded on Mars, an astronaut uses ingenuity and science to survive and signal home."},
+ {t:"Edge of Tomorrow",y:2014,g:["Sci-Fi","Action","Adventure"],dir:"Doug Liman",cast:["Tom Cruise","Emily Blunt"],tags:["time loop","aliens","war","redo"],r:7.9,rt:113,o:"A soldier relives the same brutal alien battle, improving each time he dies and resets."},
+ {t:"Knives Out",y:2019,g:["Comedy","Crime","Mystery"],dir:"Rian Johnson",cast:["Daniel Craig","Ana de Armas"],tags:["whodunit","detective","family","inheritance"],r:7.9,rt:130,o:"A master detective untangles a web of lies after a wealthy novelist's suspicious death."},
+ {t:"1917",y:2019,g:["War","Drama"],dir:"Sam Mendes",cast:["George MacKay","Dean-Charles Chapman"],tags:["war","wwi","mission","one shot"],r:8.2,rt:119,o:"Two young soldiers race across enemy territory to deliver a message that could save 1,600 lives."},
+ {t:"Dunkirk",y:2017,g:["War","Action","Drama"],dir:"Christopher Nolan",cast:["Fionn Whitehead","Tom Hardy"],tags:["wwii","survival","evacuation","tension"],r:7.8,rt:106,o:"Allied soldiers are surrounded on the beaches of Dunkirk as a desperate evacuation unfolds."},
+ {t:"Casablanca",y:1942,g:["Drama","Romance","War"],dir:"Michael Curtiz",cast:["Humphrey Bogart","Ingrid Bergman"],tags:["love","war","sacrifice","noir"],r:8.5,rt:102,o:"A cynical nightclub owner must choose between love and virtue in WWII-era Morocco."},
+ {t:"Rear Window",y:1954,g:["Mystery","Thriller"],dir:"Alfred Hitchcock",cast:["James Stewart","Grace Kelly"],tags:["voyeur","murder","suspense","investigation"],r:8.5,rt:112,o:"A wheelchair-bound photographer suspects a neighbor of murder while spying through his window."},
+ {t:"Psycho",y:1960,g:["Horror","Mystery","Thriller"],dir:"Alfred Hitchcock",cast:["Anthony Perkins","Janet Leigh"],tags:["murder","motel","twist","psychological"],r:8.5,rt:109,o:"A secretary on the run checks into a remote motel run by a disturbed young man."},
+ {t:"Vertigo",y:1958,g:["Mystery","Romance","Thriller"],dir:"Alfred Hitchcock",cast:["James Stewart","Kim Novak"],tags:["obsession","identity","suspense","fear"],r:8.3,rt:128,o:"A retired detective with a fear of heights becomes dangerously obsessed with a woman he's tailing."},
+ {t:"Taxi Driver",y:1976,g:["Crime","Drama"],dir:"Martin Scorsese",cast:["Robert De Niro","Jodie Foster"],tags:["loneliness","vigilante","city","alienation"],r:8.2,rt:114,o:"A mentally unstable veteran works nights as a cabbie and descends into violent obsession."},
+ {t:"Apocalypse Now",y:1979,g:["War","Drama"],dir:"Francis Ford Coppola",cast:["Martin Sheen","Marlon Brando"],tags:["vietnam","war","madness","journey"],r:8.4,rt:147,o:"A captain journeys upriver into the jungle to assassinate a renegade colonel gone mad."},
+ {t:"Full Metal Jacket",y:1987,g:["War","Drama"],dir:"Stanley Kubrick",cast:["Matthew Modine","R. Lee Ermey"],tags:["vietnam","war","training","dehumanization"],r:8.3,rt:116,o:"Marine recruits endure brutal training before facing the horrors of the Vietnam War."},
+ {t:"The Thing",y:1982,g:["Horror","Sci-Fi","Mystery"],dir:"John Carpenter",cast:["Kurt Russell","Wilford Brimley"],tags:["alien","paranoia","antarctica","monster"],r:8.2,rt:109,o:"Antarctic researchers are hunted by a shape-shifting alien that assumes its victims' forms."},
+ {t:"Aliens",y:1986,g:["Action","Sci-Fi","Horror"],dir:"James Cameron",cast:["Sigourney Weaver","Michael Biehn"],tags:["aliens","marines","survival","monster"],r:8.4,rt:137,o:"Ripley returns to the alien-infested moon with a unit of marines to face the swarm."},
+ {t:"Star Wars",y:1977,g:["Sci-Fi","Action","Adventure"],dir:"George Lucas",cast:["Mark Hamill","Harrison Ford"],tags:["space","jedi","rebellion","the force"],r:8.6,rt:121,o:"A farm boy joins a rebellion to rescue a princess and destroy the Empire's planet-killing weapon."},
+ {t:"Raiders of the Lost Ark",y:1981,g:["Action","Adventure"],dir:"Steven Spielberg",cast:["Harrison Ford","Karen Allen"],tags:["adventure","archaeology","nazis","artifact"],r:8.4,rt:115,o:"An adventurous archaeologist races the Nazis to recover a biblical artifact of immense power."},
+ {t:"Spider-Man: No Way Home",y:2021,g:["Action","Adventure","Sci-Fi"],dir:"Jon Watts",cast:["Tom Holland","Zendaya"],tags:["superhero","multiverse","spiderman","marvel"],r:8.2,rt:148,o:"A spell gone wrong tears open the multiverse, forcing Spider-Man to face foes from other worlds."},
+ {t:"The Batman",y:2022,g:["Action","Crime","Drama"],dir:"Matt Reeves",cast:["Robert Pattinson","Zoë Kravitz"],tags:["superhero","detective","gotham","noir"],r:7.8,rt:176,o:"A brooding second-year Batman hunts a sadistic serial killer targeting Gotham's elite."},
+ {t:"Top Gun: Maverick",y:2022,g:["Action","Drama"],dir:"Joseph Kosinski",cast:["Tom Cruise","Miles Teller"],tags:["pilots","jets","mentor","redemption"],r:8.2,rt:130,o:"A legendary Navy aviator trains a new squad for a near-impossible mission while facing his past."},
+ {t:"Everything Everywhere All at Once",y:2022,g:["Action","Adventure","Comedy"],dir:"Daniels",cast:["Michelle Yeoh","Ke Huy Quan"],tags:["multiverse","family","absurd","identity"],r:7.8,rt:139,o:"A weary laundromat owner discovers she must connect with parallel versions of herself to save the multiverse."},
+ {t:"Catch Me If You Can",y:2002,g:["Crime","Drama","Biography"],dir:"Steven Spielberg",cast:["Leonardo DiCaprio","Tom Hanks"],tags:["con man","fbi","chase","deception"],r:8.1,rt:141,o:"A brilliant young con artist evades an FBI agent while posing as a pilot, doctor and lawyer."},
+ {t:"Pan's Labyrinth",y:2006,g:["Fantasy","Drama","War"],dir:"Guillermo del Toro",cast:["Ivana Baquero","Sergi López"],tags:["fairy tale","war","fantasy","imagination"],r:8.2,rt:118,o:"A girl escapes the brutality of fascist Spain into a dark, enchanting underworld of myth."},
+ {t:"The Shape of Water",y:2017,g:["Fantasy","Drama","Romance"],dir:"Guillermo del Toro",cast:["Sally Hawkins","Michael Shannon"],tags:["creature","love","cold war","outsiders"],r:7.3,rt:123,o:"A mute custodian forms a deep bond with a mysterious aquatic creature held in a secret lab."},
+ {t:"Hacksaw Ridge",y:2016,g:["War","Drama","Biography"],dir:"Mel Gibson",cast:["Andrew Garfield","Sam Worthington"],tags:["war","faith","medic","courage"],r:8.1,rt:139,o:"A WWII medic refuses to carry a weapon yet saves dozens of lives in one of the war's bloodiest battles."},
+ {t:"Good Will Hunting",y:1997,g:["Drama","Romance"],dir:"Gus Van Sant",cast:["Matt Damon","Robin Williams"],tags:["genius","therapy","math","mentor"],r:8.3,rt:126,o:"A janitor with prodigious mathematical gifts confronts his past with the help of a therapist."},
+ {t:"The Lives of Others",y:2006,g:["Drama","Thriller"],dir:"Florian Henckel von Donnersmarck",cast:["Ulrich Mühe","Martina Gedeck"],tags:["surveillance","cold war","conscience","germany"],r:8.4,rt:137,o:"An East German secret-police agent grows absorbed in the lives of the couple he's surveilling."},
+ {t:"Spotlight",y:2015,g:["Drama","Crime","Biography"],dir:"Tom McCarthy",cast:["Mark Ruffalo","Michael Keaton"],tags:["journalism","investigation","truth","scandal"],r:8.1,rt:129,o:"Boston journalists uncover a massive cover-up of abuse within the Catholic Church."},
+ {t:"Toy Story 3",y:2010,g:["Animation","Adventure","Comedy"],dir:"Lee Unkrich",cast:["Tom Hanks","Tim Allen"],tags:["toys","friendship","growing up","escape"],r:8.3,rt:103,o:"Andy's toys face an uncertain future as he heads to college and they land in a daycare."},
+ {t:"Monsters, Inc.",y:2001,g:["Animation","Comedy","Family"],dir:"Pete Docter",cast:["John Goodman","Billy Crystal"],tags:["monsters","friendship","child","workplace"],r:8.1,rt:92,o:"Two monsters who scare children for energy have their world upended by a human toddler."},
+ {t:"Oldboy",y:2003,g:["Action","Drama","Mystery","Thriller"],dir:"Park Chan-wook",cast:["Choi Min-sik","Yoo Ji-tae"],tags:["revenge","mystery","twist","korea","captivity"],r:8.3,rt:120,o:"A man imprisoned for 15 years without explanation is freed and given days to find his captor."},
+ {t:"Trainspotting",y:1996,g:["Drama","Comedy"],dir:"Danny Boyle",cast:["Ewan McGregor","Robert Carlyle"],tags:["addiction","youth","scotland","friendship"],r:8.1,rt:93,o:"A group of heroin addicts in Edinburgh navigate friendship, betrayal and the lure of escape."},
+ {t:"Kill Bill: Vol. 1",y:2003,g:["Action","Crime","Thriller"],dir:"Quentin Tarantino",cast:["Uma Thurman","Lucy Liu"],tags:["revenge","assassin","samurai","blood"],r:8.2,rt:111,o:"A betrayed assassin awakens from a coma and sets out to kill the team that wronged her."},
+ {t:"V for Vendetta",y:2005,g:["Action","Drama","Sci-Fi"],dir:"James McTeigue",cast:["Hugo Weaving","Natalie Portman"],tags:["dystopia","revolution","mask","freedom"],r:8.1,rt:132,o:"In a fascist Britain, a masked anarchist ignites a revolution and awakens a young woman's resolve."},
+ {t:"District 9",y:2009,g:["Sci-Fi","Action","Thriller"],dir:"Neill Blomkamp",cast:["Sharlto Copley","David James"],tags:["aliens","apartheid","transformation","slum"],r:7.9,rt:112,o:"A bureaucrat overseeing an alien refugee camp is exposed to a substance that changes his fate."},
+ {t:"Moon",y:2009,g:["Sci-Fi","Drama","Mystery"],dir:"Duncan Jones",cast:["Sam Rockwell","Kevin Spacey"],tags:["space","isolation","clone","identity"],r:7.8,rt:97,o:"A lone astronaut nearing the end of a solitary lunar contract makes an unsettling discovery."},
+ {t:"Sicario",y:2015,g:["Action","Crime","Thriller"],dir:"Denis Villeneuve",cast:["Emily Blunt","Benicio del Toro"],tags:["cartel","border","investigation","moral"],r:7.6,rt:121,o:"An idealistic FBI agent is drawn into a shadowy task force hunting a Mexican drug lord."},
+ {t:"Baby Driver",y:2017,g:["Action","Crime","Music"],dir:"Edgar Wright",cast:["Ansel Elgort","Lily James"],tags:["getaway driver","heist","music","chase"],r:7.6,rt:113,o:"A young getaway driver who relies on music to focus is forced into a doomed heist."},
+ {t:"A Quiet Place",y:2018,g:["Horror","Sci-Fi","Thriller"],dir:"John Krasinski",cast:["Emily Blunt","John Krasinski"],tags:["monster","silence","family","survival"],r:7.5,rt:90,o:"A family survives in silence to avoid creatures that hunt by sound."},
+ {t:"Hereditary",y:2018,g:["Horror","Drama","Mystery"],dir:"Ari Aster",cast:["Toni Collette","Alex Wolff"],tags:["family","grief","cult","supernatural"],r:7.3,rt:127,o:"A family unravels disturbing secrets after the death of their secretive grandmother."},
+ {t:"The Witch",y:2015,g:["Horror","Drama","Mystery"],dir:"Robert Eggers",cast:["Anya Taylor-Joy","Ralph Ineson"],tags:["witch","puritan","isolation","supernatural"],r:7.0,rt:92,o:"A banished Puritan family is tormented by an evil presence in the New England wilderness."},
+ {t:"Nightcrawler",y:2014,g:["Crime","Drama","Thriller"],dir:"Dan Gilroy",cast:["Jake Gyllenhaal","Rene Russo"],tags:["media","obsession","crime","ambition"],r:7.8,rt:117,o:"A driven loner thrives filming graphic crime footage to sell to a struggling TV news station."}
+];
+
+/* ---------- Genre → poster gradient palette ---------- */
+const GENRE_GRAD = {
+  Action:["#ff512f","#dd2476"], Adventure:["#11998e","#38ef7d"], "Sci-Fi":["#4776e6","#8e54e9"],
+  Drama:["#3a6073","#16222a"], Crime:["#870000","#1b1b2f"], Thriller:["#0f2027","#2c5364"],
+  Horror:["#23074d","#5a0000"], Comedy:["#f7971e","#ffd200"], Romance:["#ee5a8e","#ff8aae"],
+  Animation:["#7b2ff7","#f107a3"], Fantasy:["#6a11cb","#2575fc"], Mystery:["#1f2746","#4b5d80"],
+  Family:["#ff9a44","#fc6076"], War:["#3e4b3d","#7a6f57"], Biography:["#355c7d","#6c5b7b"],
+  Music:["#c33764","#1d2671"], Western:["#a35a2a","#dfa579"], History:["#4b6cb7","#182848"]
+};
+function gradFor(m){const c=GENRE_GRAD[m.g[0]]||["#5b247a","#1bcedf"];return `linear-gradient(150deg, ${c[0]}, ${c[1]})`;}
+
+/* ============================================================
+   Build feature vectors + cosine similarity
+   ============================================================ */
+const LIB = MOVIES.filter(m=>!m.hide).map((m,i)=>({...m,id:i}));
+function tokens(m){
+  const out=[];
+  m.g.forEach(g=>{const t="g_"+g.toLowerCase().replace(/[^a-z]/g,"");out.push(t,t,t);});      // genres x3
+  (m.tags||[]).forEach(k=>k.split(/\s+/).forEach(w=>{const t="k_"+w.toLowerCase();out.push(t,t);})); // tags x2
+  (m.cast||[]).forEach(c=>out.push("c_"+c.toLowerCase().replace(/[^a-z]/g,"")));               // cast x1
+  if(m.dir){const d="d_"+m.dir.toLowerCase().replace(/[^a-z]/g,"");out.push(d,d);}             // director x2
+  const era=Math.floor(m.y/10)*10; out.push("e_"+era);                                          // decade
+  return out;
+}
+LIB.forEach(m=>{
+  const vec=new Map();
+  tokens(m).forEach(t=>vec.set(t,(vec.get(t)||0)+1));
+  let s=0; vec.forEach(v=>s+=v*v);
+  m.vec=vec; m.norm=Math.sqrt(s);
+});
+function cosine(a,b){
+  let dot=0; const[small,big]=a.vec.size<b.vec.size?[a,b]:[b,a];
+  small.vec.forEach((v,k)=>{const o=big.vec.get(k);if(o)dot+=v*o;});
+  return (a.norm&&b.norm)?dot/(a.norm*b.norm):0;
+}
+function similarTo(id,n=12){
+  const t=LIB[id];
+  return LIB.filter(m=>m.id!==id).map(m=>({m,score:cosine(t,m)}))
+            .sort((a,b)=>b.score-a.score).slice(0,n);
+}
+
+/* ---------- Ratings (persisted) ---------- */
+let ratings={};
+try{ratings=JSON.parse(localStorage.getItem('cineMatchRatings')||'{}')}catch(e){ratings={}}
+function saveRatings(){try{localStorage.setItem('cineMatchRatings',JSON.stringify(ratings))}catch(e){}}
+function setRating(id,stars){
+  if(ratings[id]===stars)delete ratings[id];else ratings[id]=stars;
+  saveRatings(); renderForYou(); renderGrid();
+  const open=document.querySelector('#modal[data-id]');
+  if(open&&+open.dataset.id===id)openModal(id);
+  toast(ratings[id]?`Rated ${LIB[id].t} ★${ratings[id]}`:`Rating cleared`);
+}
+function forYou(n=12){
+  const rated=Object.entries(ratings).map(([id,s])=>[+id,s]).filter(([,s])=>s>0);
+  if(!rated.length)return[];
+  const scored=LIB.filter(m=>!(m.id in ratings)).map(m=>{
+    let s=0; rated.forEach(([rid,st])=>{const w=st-2.5; s+=w*cosine(m,LIB[rid]);});
+    return{m,score:s};
+  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+  return scored.slice(0,n);
+}
+
+/* ============================================================
+   Real posters — keyless Apple iTunes Search API via JSONP
+   (lazy-loaded, cached in localStorage, gradient art fallback)
+   ============================================================ */
+let posterCache={};
+try{posterCache=JSON.parse(localStorage.getItem('cineMatchPosters')||'{}')}catch(e){posterCache={}}
+function savePosters(){try{localStorage.setItem('cineMatchPosters',JSON.stringify(posterCache))}catch(e){}}
+let tmdbKey='';try{tmdbKey=localStorage.getItem('cineMatchTmdb')||''}catch(e){}
+let trailerCache={};try{trailerCache=JSON.parse(localStorage.getItem('cineMatchTrailers')||'{}')}catch(e){trailerCache={}}
+function saveTrailers(){try{localStorage.setItem('cineMatchTrailers',JSON.stringify(trailerCache))}catch(e){}}
+const norm=s=>(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const pkey=m=>norm(m.t)+'_'+m.y;
+function jsonp(url){return new Promise((res,rej)=>{
+  const cb='itcb_'+Math.random().toString(36).slice(2);
+  const s=document.createElement('script');let done=false;
+  window[cb]=d=>{done=true;res(d);cleanup();};
+  function cleanup(){try{delete window[cb]}catch(e){}s.remove();}
+  s.onerror=()=>{if(!done){cleanup();rej(new Error('jsonp'));}};
+  s.src=url+(url.includes('?')?'&':'?')+'callback='+cb;
+  setTimeout(()=>{if(!done){cleanup();rej(new Error('timeout'));}},9000);
+  document.head.appendChild(s);
+});}
+function bestArt(results,m){
+  const nt=norm(m.t);let best=null,bs=-1e9;
+  for(const it of results){
+    if(!it.artworkUrl100)continue;
+    const rt=norm(it.trackName);let s;
+    if(rt===nt)s=1000;else if(rt.startsWith(nt)||nt.startsWith(rt))s=320;else if(rt.includes(nt)||nt.includes(rt))s=140;else continue;
+    const yr=it.releaseDate?new Date(it.releaseDate).getFullYear():0;
+    s+=yr?-Math.abs(yr-m.y)*8:-40;
+    if(it.kind==='feature-movie')s+=25;
+    if(s>bs){bs=s;best=it;}
+  }
+  return best?best.artworkUrl100.replace('100x100bb','600x600bb'):'';
+}
+async function tmdbPoster(m){                      // CORS-enabled → works even on file://
+  const base=`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(tmdbKey)}&query=${encodeURIComponent(m.t)}`;
+  for(const q of [base+`&year=${m.y}`,base]){
+    const r=await fetch(q);
+    if(!r.ok)throw new Error('tmdb '+r.status);
+    const j=await r.json();
+    const hit=(j.results||[]).find(x=>x.poster_path);
+    if(hit)return `https://image.tmdb.org/t/p/w500${hit.poster_path}`;
+  }
+  return '';
+}
+async function getTrailer(m){              // resolve a YouTube trailer key via TMDB (needs tmdbKey)
+  const k=pkey(m);
+  try{
+    const base=`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(tmdbKey)}&query=${encodeURIComponent(m.t)}`;
+    let id=null;
+    for(const q of [base+`&year=${m.y}`,base]){
+      const r=await fetch(q);if(!r.ok)throw new Error('tmdb');
+      const j=await r.json();const hit=(j.results||[])[0];if(hit){id=hit.id;break;}
+    }
+    if(!id){trailerCache[k]='';saveTrailers();return '';}
+    const vr=await fetch(`https://api.themoviedb.org/3/movie/${id}/videos?api_key=${encodeURIComponent(tmdbKey)}`);
+    const vj=await vr.json();
+    const yt=(vj.results||[]).filter(v=>v.site==='YouTube');
+    const pick=yt.find(v=>v.type==='Trailer'&&v.official)||yt.find(v=>v.type==='Trailer')||yt.find(v=>v.type==='Teaser')||yt[0];
+    const key=pick?pick.key:'';
+    trailerCache[k]=key;saveTrailers();return key;
+  }catch(e){return undefined;}            // transient error: leave uncached so it can retry
+}
+async function fetchPoster(m){
+  const k=pkey(m);
+  if(k in posterCache)return posterCache[k];
+  try{
+    let art='';
+    if(tmdbKey){art=await tmdbPoster(m);}                 // preferred when a key is set
+    else{                                                  // keyless fallback (needs http/https)
+      const term=m.t.normalize('NFD').replace(/[̀-ͯ]/g,'');
+      const url=`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=movie&entity=movie&limit=20&country=US`;
+      const j=await jsonp(url);art=bestArt(j.results||[],m);
+    }
+    posterCache[k]=art;savePosters();return art;
+  }catch(e){return '';}            // transient / invalid key: don't cache, allow later retry
+}
+function preload(url){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res();i.onerror=()=>rej();i.src=url;});}
+let inflight=0;const pq=[];
+function pump(){while(inflight<3&&pq.length){const t=pq.shift();inflight++;t().catch(()=>{}).finally(()=>{inflight--;pump();});}}
+async function hydrateOne(el){
+  const m=LIB[+el.dataset.mid];if(!m)return;
+  const url=await fetchPoster(m);
+  if(url){try{await preload(url);el.style.backgroundImage=`url('${url}')`;el.classList.add('loaded');}catch(e){}}
+}
+const pObs=('IntersectionObserver'in window)?new IntersectionObserver(entries=>{
+  entries.forEach(en=>{if(en.isIntersecting){const el=en.target;pObs.unobserve(el);if(el.dataset.mid)pq.push(()=>hydrateOne(el));}});
+  pump();
+},{rootMargin:'350px'}):null;
+function hydratePosters(){
+  document.querySelectorAll('.art[data-mid]:not([data-seen])').forEach(el=>{
+    el.dataset.seen='1';
+    if(pObs)pObs.observe(el);else pq.push(()=>hydrateOne(el));
+  });
+  if(!pObs)pump();
+}
+function artHTML(m){
+  const k=pkey(m);
+  if(k in posterCache){const u=posterCache[k];return u?`<div class="art loaded" style="background-image:url('${u}')"></div>`:`<div class="art"></div>`;}
+  return `<div class="art" data-mid="${m.id}"></div>`;
+}
+
+/* ============================================================
+   Rendering
+   ============================================================ */
+const $=s=>document.querySelector(s);
+let activeGenre="All";
+
+function starsHTML(id,size){
+  const v=ratings[id]||0;
+  let h=`<div class="${size==='big'?'big-stars':'mini-stars'}">`;
+  for(let i=1;i<=5;i++)h+=`<span class="st ${i<=v?'on':''}" onclick="event.stopPropagation();setRating(${id},${i})">★</span>`;
+  return h+`</div>`;
+}
+function cardHTML(m,opts={}){
+  const score=opts.score!=null?`<div class="match"><div class="match-bar">${Math.round(opts.score*100)}% match</div></div>`:'';
+  return `<div class="card" style="animation-delay:${(opts.i||0)*0.03}s" onclick="openModal(${m.id})">
+    <div class="poster" style="background-image:${gradFor(m)}">
+      ${artHTML(m)}
+      <div class="grain"></div>
+      <div class="top">
+        <span class="tag-genre">${m.g[0]}</span>
+        <span class="rate-badge">★ ${m.r.toFixed(1)}</span>
+      </div>
+      <div class="play"><span>▶</span></div>
+      <div class="bottom"><div class="poster-title">${m.t}</div><div class="poster-year">${m.y} · ${m.rt}m</div></div>
+      ${score}
+    </div>
+    <div class="card-meta">
+      <div class="card-genres">${m.g.join(' · ')}</div>
+      ${starsHTML(m.id,'mini')}
+    </div>
+  </div>`;
+}
+
+function renderChips(){
+  const genres=["All",...Array.from(new Set(LIB.flatMap(m=>m.g))).sort()];
+  $("#chips").innerHTML=genres.map(g=>`<div class="chip ${g===activeGenre?'active':''}" onclick="setGenre('${g}')">${g}</div>`).join('');
+}
+function setGenre(g){activeGenre=g;renderChips();renderGrid();}
+
+function renderGrid(){
+  const q=$("#search").value.trim().toLowerCase();
+  const sort=$("#sort").value;
+  let list=LIB.filter(m=>activeGenre==="All"||m.g.includes(activeGenre));
+  if(q)list=list.filter(m=>m.t.toLowerCase().includes(q)||m.dir.toLowerCase().includes(q)
+        ||m.g.some(g=>g.toLowerCase().includes(q))||m.cast.some(c=>c.toLowerCase().includes(q))
+        ||(m.tags||[]).some(t=>t.toLowerCase().includes(q)));
+  const sorters={rating:(a,b)=>b.r-a.r,year:(a,b)=>b.y-a.y,"year-old":(a,b)=>a.y-b.y,title:(a,b)=>a.t.localeCompare(b.t)};
+  list.sort(sorters[sort]);
+  $("#browse-sub").textContent=`${list.length} film${list.length!==1?'s':''}${activeGenre!=='All'?' in '+activeGenre:''}${q?` matching “${q}”`:''}`;
+  $("#grid").innerHTML=list.length?list.map((m,i)=>cardHTML(m,{i})).join(''):
+    `<div class="empty" style="grid-column:1/-1"><div class="em">🍿</div>No films match your search.</div>`;
+  hydratePosters();
+}
+
+function renderForYou(){
+  const recs=forYou(14);
+  const sec=$("#foryou-sec");
+  if(!recs.length){sec.style.display="none";return;}
+  sec.style.display="block";
+  $("#foryou-row").innerHTML=recs.map((x,i)=>cardHTML(x.m,{i,score:x.score})).join('');
+  hydratePosters();
+}
+
+/* ---------- Search suggestions ---------- */
+function renderSuggest(){
+  const q=$("#search").value.trim().toLowerCase();
+  const box=$("#suggest");
+  if(!q){box.classList.remove('show');renderGrid();return;}
+  const hits=LIB.filter(m=>m.t.toLowerCase().includes(q)||m.dir.toLowerCase().includes(q))
+    .sort((a,b)=>b.r-a.r).slice(0,6);
+  box.innerHTML=hits.map(m=>`<div class="sg-item" onclick="pick(${m.id})">
+      <div class="sg-thumb" style="background-image:${gradFor(m)}"></div>
+      <div class="sg-meta"><div class="t">${m.t}</div><div class="s">${m.y} · ${m.g.join(', ')} · ★${m.r}</div></div>
+    </div>`).join('')||`<div class="sg-item" style="cursor:default;color:var(--muted)">No matches</div>`;
+  box.classList.add('show');
+  renderGrid();
+}
+function pick(id){$("#search").value='';$("#suggest").classList.remove('show');renderGrid();openModal(id);}
+
+/* ---------- Modal ---------- */
+function openModal(id){
+  const m=LIB[id];
+  const recs=similarTo(id,10);
+  $("#modal").dataset.id=id;
+  $("#modal").innerHTML=`
+    <button class="close" onclick="closeModal()">✕</button>
+    <div class="modal-hero" style="background-image:${gradFor(m)}">
+      <div class="grain"></div>
+      <div class="info">
+        <h2>${m.t}</h2>
+        <div class="meta-line">
+          <span class="imdb">★ ${m.r.toFixed(1)}</span><span class="dot">•</span>
+          <span>${m.y}</span><span class="dot">•</span>
+          <span>${m.rt} min</span><span class="dot">•</span>
+          <span>${m.g[0]}</span>
+        </div>
+        <div class="gpills">${m.g.map(g=>`<span class="gpill">${g}</span>`).join('')}</div>
+        <button class="btn-trailer" onclick="playTrailer(${id})">▶ Watch Trailer</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <p class="overview">${m.o}</p>
+      <div class="detail-grid">
+        <div><div class="lbl">Director</div><div class="val">${m.dir}</div></div>
+        <div><div class="lbl">Starring</div><div class="val">${m.cast.join(', ')}</div></div>
+        <div><div class="lbl">Themes</div><div class="val">${(m.tags||[]).slice(0,4).join(', ')}</div></div>
+      </div>
+      <div class="rate-box">
+        <div><div class="q">${ratings[id]?'Your rating':'Rate this film'}</div><div class="hint">Rating unlocks personalized picks in “For You”.</div></div>
+        ${starsHTML(id,'big')}
+      </div>
+      <h3>🎯 More like this</h3>
+      <div class="row">${recs.map((x,i)=>cardHTML(x.m,{i,score:x.score})).join('')}</div>
+    </div>`;
+  // real poster for the hero backdrop + recommendation row
+  const hero=$("#modal").querySelector('.modal-hero');
+  const hk=pkey(m);
+  if(posterCache[hk])hero.style.backgroundImage=`url('${posterCache[hk]}')`;
+  else fetchPoster(m).then(u=>{if(u)preload(u).then(()=>{hero.style.backgroundImage=`url('${u}')`;}).catch(()=>{});});
+  hydratePosters();
+  $("#overlay").classList.add('show');
+  document.body.style.overflow='hidden';
+}
+function closeModal(){$("#overlay").classList.remove('show');document.body.style.overflow='';delete $("#modal").dataset.id;}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($("#videoOverlay").classList.contains('show'))closeVideo();else{closeModal();closeKey();}}});
+
+function surprise(){openModal(Math.floor(Math.random()*LIB.length));}
+
+/* ---------- Toast ---------- */
+let toastTimer;
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600);}
+
+/* ---------- TMDB key panel ---------- */
+function openKey(){const i=$("#keyInput");i.value=tmdbKey;$("#keyOverlay").classList.add('show');document.body.style.overflow='hidden';setTimeout(()=>i.focus(),60);}
+function closeKey(){$("#keyOverlay").classList.remove('show');document.body.style.overflow='';}
+function saveKey(){
+  const v=$("#keyInput").value.trim();
+  tmdbKey=v;
+  try{v?localStorage.setItem('cineMatchTmdb',v):localStorage.removeItem('cineMatchTmdb')}catch(e){}
+  posterCache={};savePosters();                 // clear cache so posters refetch from the chosen source
+  closeKey();renderGrid();renderForYou();
+  const open=$("#modal").dataset.id;if(open)openModal(+open);
+  toast(v?'Loading real posters from TMDB…':'TMDB key cleared');
+}
+
+/* ---------- Trailers ---------- */
+async function playTrailer(id){
+  const m=LIB[id];const k=pkey(m);
+  let key=trailerCache[k];
+  if(key===undefined){
+    if(tmdbKey){toast('Finding trailer…');key=await getTrailer(m);}
+    else key='';
+  }
+  if(key){
+    if(location.protocol==='file:')window.open('https://www.youtube.com/watch?v='+key,'_blank','noopener'); // embeds blocked on file://
+    else openVideo(key);
+  }
+  else ytSearch(m);          // no key / no trailer found → open a YouTube search instead
+}
+function ytSearch(m){window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(m.t+' '+m.y+' trailer'),'_blank','noopener');}
+function openVideo(key){
+  $("#videoFrame").src=`https://www.youtube-nocookie.com/embed/${key}?autoplay=1&rel=0`;
+  $("#ytLink").href='https://www.youtube.com/watch?v='+key;
+  $("#videoOverlay").classList.add('show');document.body.style.overflow='hidden';
+}
+function closeVideo(){
+  $("#videoFrame").src='';
+  $("#videoOverlay").classList.remove('show');
+  if(!$("#modal").dataset.id)document.body.style.overflow='';
+}
+
+/* ---------- Init ---------- */
+$("#search").addEventListener('input',renderSuggest);
+$("#search").addEventListener('focus',renderSuggest);
+document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))$("#suggest").classList.remove('show');});
+$("#sort").addEventListener('change',renderGrid);
+$("#stat-count").textContent=LIB.length;
+$("#stat-genres").textContent=new Set(LIB.flatMap(m=>m.g)).size;
+renderChips();renderGrid();renderForYou();
+</script>
+</body>
+</html>
