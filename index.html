@@ -200,21 +200,6 @@ footer b{color:#d8b4fe}
   border-radius:14px;box-shadow:0 18px 40px -10px rgba(168,85,247,.7);transition:transform .35s cubic-bezier(.2,.9,.3,1.3)}
 .toast.show{transform:translateX(-50%) translateY(0)}
 
-/* TMDB key panel */
-.keypanel{width:min(520px,100%);background:linear-gradient(180deg,#13131f,#0c0c15);border:1px solid var(--card-border);
-  border-radius:22px;padding:32px 30px;position:relative;box-shadow:0 40px 100px -20px rgba(0,0,0,.9);
-  animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
-.keypanel h2{font-size:1.45rem;font-weight:800;margin-bottom:12px}
-.keypanel p{color:var(--muted);line-height:1.6;font-size:.92rem;margin-bottom:16px}
-.keypanel b{color:#d8b4fe}
-.keypanel a{color:#c4b5fd;font-weight:600;text-decoration:none}
-.keypanel a:hover{text-decoration:underline}
-.keypanel input{width:100%;padding:13px 16px;border-radius:12px;border:1px solid var(--card-border);
-  background:rgba(255,255,255,.05);color:var(--text);font-size:.95rem;outline:none}
-.keypanel input:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(168,85,247,.12)}
-.kp-actions{display:flex;gap:10px;margin-top:16px}
-.kp-hint{font-size:.8rem;color:var(--muted);margin-top:18px;margin-bottom:0;line-height:1.55}
-
 /* Watch-trailer button + video player */
 .btn-trailer{margin-top:18px;display:inline-flex;align-items:center;gap:9px;padding:12px 22px;border-radius:13px;
   border:none;cursor:pointer;font-weight:700;font-size:.95rem;color:#fff;
@@ -251,7 +236,6 @@ footer b{color:#d8b4fe}
       <input id="search" class="search" placeholder="Search movies, genres, directors…" autocomplete="off"/>
       <div id="suggest" class="suggest"></div>
     </div>
-    <button class="nav-btn" onclick="openKey()">🖼️ Posters</button>
     <button class="nav-btn" onclick="surprise()">🎲 Surprise me</button>
   </div>
 </header>
@@ -299,20 +283,6 @@ footer b{color:#d8b4fe}
 
 <div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()">
   <div class="modal" id="modal"></div>
-</div>
-
-<div class="overlay" id="keyOverlay" onclick="if(event.target===this)closeKey()">
-  <div class="keypanel">
-    <button class="close" onclick="closeKey()">✕</button>
-    <h2>🖼️ Load real movie posters</h2>
-    <p>Paste a free <b>TMDB</b> API key and every film gets its real poster instantly — this works even when you open the page directly as a file. Grab one in ~2 minutes at <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org</a> (free account → Settings → API → copy the <b>API Key (v3 auth)</b>).</p>
-    <input id="keyInput" placeholder="Paste your TMDB API key (v3)" autocomplete="off" spellcheck="false"/>
-    <div class="kp-actions">
-      <button class="btn-primary" onclick="saveKey()">Save &amp; load posters</button>
-      <button class="btn-ghost" onclick="closeKey()">Cancel</button>
-    </div>
-    <p class="kp-hint">No key needed if you serve the app over http(s) — your AWS S3 deploy, or run <b>serve.bat</b> in this folder — then posters load automatically from Apple iTunes. Opened as a <b>file://</b> page, browsers block those requests, so you'll see the styled art instead.</p>
-  </div>
 </div>
 
 <div class="overlay vid" id="videoOverlay" onclick="if(event.target===this)closeVideo()">
@@ -539,7 +509,9 @@ function forYou(n=12){
 let posterCache={};
 try{posterCache=JSON.parse(localStorage.getItem('cineMatchPosters')||'{}')}catch(e){posterCache={}}
 function savePosters(){try{localStorage.setItem('cineMatchPosters',JSON.stringify(posterCache))}catch(e){}}
-let tmdbKey='';try{tmdbKey=localStorage.getItem('cineMatchTmdb')||''}catch(e){}
+const TMDB_DEFAULT_KEY='9543d13d25bbd2d58987e5019125b081';   // shipped so posters/trailers work for everyone (free read-only v3 key)
+let tmdbKey=TMDB_DEFAULT_KEY;                                // connects automatically in the background — no setup
+let tmdbDown=false;                                          // flips true if TMDB is unreachable/blocked → fall back to iTunes
 let trailerCache={};try{trailerCache=JSON.parse(localStorage.getItem('cineMatchTrailers')||'{}')}catch(e){trailerCache={}}
 function saveTrailers(){try{localStorage.setItem('cineMatchTrailers',JSON.stringify(trailerCache))}catch(e){}}
 const norm=s=>(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -567,10 +539,14 @@ function bestArt(results,m){
   }
   return best?best.artworkUrl100.replace('100x100bb','600x600bb'):'';
 }
-async function tmdbPoster(m){                      // CORS-enabled → works even on file://
+function fetchT(url,ms){               // fetch with a hard timeout so a blocked host never hangs
+  const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||5000);
+  return fetch(url,{signal:c.signal}).finally(()=>clearTimeout(t));
+}
+async function tmdbPoster(m){
   const base=`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(tmdbKey)}&query=${encodeURIComponent(m.t)}`;
   for(const q of [base+`&year=${m.y}`,base]){
-    const r=await fetch(q);
+    const r=await fetchT(q,5000);
     if(!r.ok)throw new Error('tmdb '+r.status);
     const j=await r.json();
     const hit=(j.results||[]).find(x=>x.poster_path);
@@ -578,34 +554,39 @@ async function tmdbPoster(m){                      // CORS-enabled → works eve
   }
   return '';
 }
+async function itunesPoster(m){       // keyless fallback (Apple iTunes), used if TMDB is blocked
+  const term=m.t.normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const url=`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=movie&entity=movie&limit=20&country=US`;
+  const j=await jsonp(url);return bestArt(j.results||[],m);
+}
 async function getTrailer(m){              // resolve a YouTube trailer key via TMDB (needs tmdbKey)
   const k=pkey(m);
   try{
     const base=`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(tmdbKey)}&query=${encodeURIComponent(m.t)}`;
     let id=null;
     for(const q of [base+`&year=${m.y}`,base]){
-      const r=await fetch(q);if(!r.ok)throw new Error('tmdb');
+      const r=await fetchT(q,5000);if(!r.ok)throw new Error('tmdb');
       const j=await r.json();const hit=(j.results||[])[0];if(hit){id=hit.id;break;}
     }
     if(!id){trailerCache[k]='';saveTrailers();return '';}
-    const vr=await fetch(`https://api.themoviedb.org/3/movie/${id}/videos?api_key=${encodeURIComponent(tmdbKey)}`);
+    const vr=await fetchT(`https://api.themoviedb.org/3/movie/${id}/videos?api_key=${encodeURIComponent(tmdbKey)}`,5000);
     const vj=await vr.json();
     const yt=(vj.results||[]).filter(v=>v.site==='YouTube');
     const pick=yt.find(v=>v.type==='Trailer'&&v.official)||yt.find(v=>v.type==='Trailer')||yt.find(v=>v.type==='Teaser')||yt[0];
     const key=pick?pick.key:'';
     trailerCache[k]=key;saveTrailers();return key;
-  }catch(e){return undefined;}            // transient error: leave uncached so it can retry
+  }catch(e){tmdbDown=true;return undefined;}   // TMDB unreachable → mark down, fall back to YouTube search
 }
 async function fetchPoster(m){
   const k=pkey(m);
   if(k in posterCache)return posterCache[k];
   try{
     let art='';
-    if(tmdbKey){art=await tmdbPoster(m);}                 // preferred when a key is set
-    else{                                                  // keyless fallback (needs http/https)
-      const term=m.t.normalize('NFD').replace(/[̀-ͯ]/g,'');
-      const url=`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=movie&entity=movie&limit=20&country=US`;
-      const j=await jsonp(url);art=bestArt(j.results||[],m);
+    if(tmdbKey&&!tmdbDown){
+      try{art=await tmdbPoster(m);}                        // best quality when TMDB is reachable
+      catch(e){tmdbDown=true;art=await itunesPoster(m);}   // TMDB blocked/slow → fall back to iTunes
+    }else{
+      art=await itunesPoster(m);                           // no key, or TMDB known-down
     }
     posterCache[k]=art;savePosters();return art;
   }catch(e){return '';}            // transient / invalid key: don't cache, allow later retry
@@ -759,7 +740,7 @@ function openModal(id){
   document.body.style.overflow='hidden';
 }
 function closeModal(){$("#overlay").classList.remove('show');document.body.style.overflow='';delete $("#modal").dataset.id;}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($("#videoOverlay").classList.contains('show'))closeVideo();else{closeModal();closeKey();}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($("#videoOverlay").classList.contains('show'))closeVideo();else closeModal();}});
 
 function surprise(){openModal(Math.floor(Math.random()*LIB.length));}
 
@@ -768,25 +749,12 @@ let toastTimer;
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600);}
 
-/* ---------- TMDB key panel ---------- */
-function openKey(){const i=$("#keyInput");i.value=tmdbKey;$("#keyOverlay").classList.add('show');document.body.style.overflow='hidden';setTimeout(()=>i.focus(),60);}
-function closeKey(){$("#keyOverlay").classList.remove('show');document.body.style.overflow='';}
-function saveKey(){
-  const v=$("#keyInput").value.trim();
-  tmdbKey=v;
-  try{v?localStorage.setItem('cineMatchTmdb',v):localStorage.removeItem('cineMatchTmdb')}catch(e){}
-  posterCache={};savePosters();                 // clear cache so posters refetch from the chosen source
-  closeKey();renderGrid();renderForYou();
-  const open=$("#modal").dataset.id;if(open)openModal(+open);
-  toast(v?'Loading real posters from TMDB…':'TMDB key cleared');
-}
-
 /* ---------- Trailers ---------- */
 async function playTrailer(id){
   const m=LIB[id];const k=pkey(m);
   let key=trailerCache[k];
   if(key===undefined){
-    if(tmdbKey){toast('Finding trailer…');key=await getTrailer(m);}
+    if(tmdbKey&&!tmdbDown){toast('Finding trailer…');key=await getTrailer(m);}
     else key='';
   }
   if(key){
